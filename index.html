@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Cache-control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>ماسح الوجه العصبي</title>
+  <link href="https://unpkg.com/material-components-web@latest/dist/material-components-web.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/material-components-web@latest/dist/material-components-web.min.js"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <script>
+    // Access top-level APIs from the global Vue object
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          message: 'Hello Vue from CDN!'
+        }
+      }
+    }).mount('#app'); // Mount the application to the #app div
+  </script>
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    @keyframes scanline {
+      0% { top: 0%; }
+      100% { top: 100%; }
+    }
+
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(0, 255, 255, 0.5), 0 0 40px rgba(0, 255, 255, 0.3), inset 0 0 20px rgba(0, 255, 255, 0.1); }
+      50% { box-shadow: 0 0 30px rgba(0, 255, 255, 0.8), 0 0 60px rgba(0, 255, 255, 0.5), inset 0 0 30px rgba(0, 255, 255, 0.2); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    @keyframes dataStream {
+      0% { transform: translateY(-100%); opacity: 0; }
+      50% { opacity: 0.5; }
+      100% { transform: translateY(100%); opacity: 0; }
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    body {
+      font-family: 'Courier New', 'Arial', monospace;
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+      color: #00ffff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: 
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 255, 255, 0.03) 0px,
+          transparent 1px,
+          transparent 2px,
+          rgba(0, 255, 255, 0.03) 3px
+        );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .grid-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(rgba(0, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #demos {
+      position: relative;
+      z-index: 2;
+      padding: 40px 20px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    #demos.invisible {
+      display: none;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: slideIn 1s ease-out;
+    }
+
+    .header h1 {
+      font-size: 3em;
+      font-weight: 900;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #00ffff, #00ff88, #00ffff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+      margin-bottom: 10px;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .header p {
+      font-size: 1.2em;
+      color: #00ff88;
+      letter-spacing: 3px;
+      opacity: 0.8;
+    }
+
+    .main-container {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 30px;
+      margin-top: 30px;
+    }
+
+    @media (max-width: 1200px) {
+      .main-container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #liveView {
+      background: rgba(10, 10, 30, 0.8);
+      border: 2px solid rgba(0, 255, 255, 0.3);
+      border-radius: 20px;
+      padding: 30px;
+      position: relative;
+      backdrop-filter: blur(10px);
+      animation: glow 3s ease-in-out infinite;
+    }
+
+    #liveView::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00ffff, transparent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    #webcamButton {
+      width: 100%;
+      padding: 20px;
+      font-size: 1.2em;
+      font-weight: bold;
+      letter-spacing: 3px;
+      background: linear-gradient(135deg, #00ffff, #00ff88) !important;
+      color: #0a0a0a !important;
+      border: none;
+      border-radius: 15px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 255, 255, 0.3);
+    }
+
+    #webcamButton::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+
+    #webcamButton:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+
+    #webcamButton:hover {
+      transform: scale(1.05);
+      box-shadow: 0 15px 40px rgba(0, 255, 255, 0.5);
+    }
+
+    .video-container {
+      position: relative;
+      margin-top: 30px;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 255, 255, 0.2);
+      background: #000;
+      min-height: 480px;
+    }
+
+    .video-container::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #00ffff, #00ff88);
+      animation: scanline 3s linear infinite;
+      pointer-events: none;
+      opacity: 0.5;
+      z-index: 10;
+    }
+
+    #webcam {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 15px;
+      border: 2px solid rgba(0, 255, 255, 0.3);
+    }
+
+    #output_canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 15px;
+      border: 2px solid rgba(0, 255, 255, 0.3);
+    }
+
+    .blend-shapes {
+      background: rgba(10, 10, 30, 0.9);
+      border: 2px solid rgba(0, 255, 255, 0.3);
+      border-radius: 20px;
+      padding: 30px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 20px 60px rgba(0, 255, 255, 0.15);
+      max-height: 800px;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    .blend-shapes::before {
+      content: 'البيانات العصبية';
+      position: absolute;
+      top: 15px;
+      right: 30px;
+      font-size: 0.9em;
+      color: #00ff88;
+      letter-spacing: 3px;
+      opacity: 0.7;
+    }
+
+    .blend-shapes::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .blend-shapes::-webkit-scrollbar-track {
+      background: rgba(0, 255, 255, 0.1);
+      border-radius: 10px;
+    }
+
+    .blend-shapes::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #00ffff, #00ff88);
+      border-radius: 10px;
+    }
+
+    .column {
+      margin-bottom: 20px;
+    }
+
+    .blend-shapes-list {
+      list-style: none;
+      margin-top: 40px;
+    }
+
+    .blend-shapes-list li {
+      padding: 12px 15px;
+      margin-bottom: 12px;
+      background: rgba(0, 255, 255, 0.05);
+      border-right: 3px solid #00ffff;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85em;
+      letter-spacing: 1px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .blend-shapes-list li::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, #00ffff, #00ff88);
+      animation: dataStream 2s ease-in-out infinite;
+    }
+
+    .blend-shapes-list li:hover {
+      background: rgba(0, 255, 255, 0.15);
+      transform: translateX(-5px);
+      border-right-color: #00ff88;
+      box-shadow: 0 5px 15px rgba(0, 255, 255, 0.2);
+    }
+
+    .prediction-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #00ffff;
+    }
+
+    .prediction-value {
+      color: #00ff88;
+      font-size: 0.9em;
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(0, 255, 255, 0.1);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #00ffff, #00ff88);
+      border-radius: 10px;
+      transition: width 0.3s ease;
+      position: relative;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+    }
+
+    .progress-bar::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      animation: shimmer 2s infinite;
+    }
+
+    .status-indicator {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: rgba(10, 10, 30, 0.9);
+      border: 2px solid rgba(0, 255, 255, 0.3);
+      border-radius: 15px;
+      padding: 15px 25px;
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 1000;
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #00ff88;
+      box-shadow: 0 0 20px #00ff88;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    .corner-decoration {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      border: 2px solid rgba(0, 255, 255, 0.5);
+    }
+
+    .corner-decoration.top-left {
+      top: 10px;
+      right: 10px;
+      border-left: none;
+      border-bottom: none;
+    }
+
+    .corner-decoration.top-right {
+      top: 10px;
+      left: 10px;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .corner-decoration.bottom-left {
+      bottom: 10px;
+      right: 10px;
+      border-left: none;
+      border-top: none;
+    }
+
+    .corner-decoration.bottom-right {
+      bottom: 10px;
+      left: 10px;
+      border-right: none;
+      border-top: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  
+  <div class="status-indicator">
+    <div class="status-dot"></div>
+    <span style="color: #00ffff; font-weight: bold; letter-spacing: 2px;">النظام نشط</span>
+  </div>
+
+  <section id="demos" class="invisible">
+    <div class="header">
+      <h1>ماسح الوجه العصبي</h1>
+      <p>⟨ تحليل بيومتري متقدم ⟩</p>
+    </div>
+
+    <div class="main-container">
+      <div id="liveView" class="videoView">
+        <div class="corner-decoration top-left"></div>
+        <div class="corner-decoration top-right"></div>
+        <div class="corner-decoration bottom-left"></div>
+        <div class="corner-decoration bottom-right"></div>
+        
+        <button id="webcamButton" class="mdc-button mdc-button--raised">
+          <span class="mdc-button__ripple"></span>
+          <span class="mdc-button__label">⟨ تشغيل الماسح ⟩</span>
+        </button>
+        
+        <div class="video-container">
+          <video id="webcam" autoplay playsinline></video>
+          <canvas class="output_canvas" id="output_canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="blend-shapes">
+        <div class="column">
+          <ul class="blend-shapes-list" id="video-blend-shapes-column1"></ul>
+        </div>
+        <div class="column">
+          <ul class="blend-shapes-list" id="video-blend-shapes-column2"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script type="module">
+    // Remove invisible class when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      setTimeout(() => {
+        document.getElementById('demos').classList.remove('invisible');
+      }, 100);
+      
+      // Function to enhance blend shape items with progress bars
+      function enhanceBlendShapeItem(li) {
+        const text = li.textContent || li.innerText;
+        // Match pattern like "name: 0.123" or "name : 0.123"
+        const match = text.match(/(.+?):\s*([\d.]+)/);
+        
+        if (match) {
+          const label = match[1].trim();
+          const value = parseFloat(match[2]);
+          const percentage = Math.min(100, Math.max(0, value * 100));
+          
+          li.innerHTML = `
+            <div class="prediction-label">
+              <span>${label}</span>
+              <span class="prediction-value">${value.toFixed(3)}</span>
+            </div>
+            <div class="progress-bar-container">
+              <div class="progress-bar" style="width: ${percentage}%"></div>
+            </div>
+          `;
+        }
+      }
+      
+      // Monitor for new blend shape items being added
+      const observerConfig = { childList: true, subtree: true };
+      
+      const observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+          if (mutation.addedNodes.length > 0) {
+            mutation.addedNodes.forEach(function(node) {
+              if (node.nodeType === 1 && node.tagName === 'LI') {
+                enhanceBlendShapeItem(node);
+              }
+            });
+          }
+          // Also check for text changes in existing items
+          if (mutation.type === 'characterData' || mutation.type === 'childList') {
+            const target = mutation.target;
+            if (target.tagName === 'LI') {
+              enhanceBlendShapeItem(target);
+            } else if (target.parentElement && target.parentElement.tagName === 'LI') {
+              enhanceBlendShapeItem(target.parentElement);
+            }
+          }
+        });
+      });
+      
+      // Observe both columns
+      const column1 = document.getElementById('video-blend-shapes-column1');
+      const column2 = document.getElementById('video-blend-shapes-column2');
+      
+      if (column1) {
+        observer.observe(column1, observerConfig);
+      }
+      if (column2) {
+        observer.observe(column2, observerConfig);
+      }
+      
+      // Periodically check and enhance existing items
+      setInterval(() => {
+        document.querySelectorAll('.blend-shapes-list li').forEach(li => {
+          // Only enhance if it doesn't already have the progress bar
+          if (!li.querySelector('.progress-bar-container')) {
+            enhanceBlendShapeItem(li);
+          }
+        });
+      }, 500);
+    });
+  </script>
+  <script src="index.3e7804e0.js"></script>
+</body>
+</html>
